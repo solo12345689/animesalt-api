@@ -51,12 +51,14 @@ function buildFormBody(form: Record<string, string | string[]>): string {
 }
 
 export async function fetchHttp(rawUrl: string, options: HttpRequestOptions = {}): Promise<HttpResponse> {
-  const url = buildUrl(rawUrl, options.params);
+  const targetUrl = buildUrl(rawUrl, options.params);
+  const relayBase = (process.env.FETCH_PROXY_URL || '').trim();
+  const url = relayBase ? `${relayBase}${encodeURIComponent(targetUrl)}` : targetUrl;
   const headers: Record<string, string> = {
     'User-Agent': DEFAULT_UA,
     Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
     'Accept-Language': 'en-US,en;q=0.9',
-    Referer: originOf(url) + '/',
+    Referer: originOf(targetUrl) + '/',
     ...options.headers,
   };
 
