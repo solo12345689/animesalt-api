@@ -1,184 +1,134 @@
-# DesiDubAnime Scraping API
+# Anime Scraper API
 
-A robust, premium developer-friendly REST API built with FastAPI and Scrapling to scrape, parse, and serve data from `desidubanime.me`. It supports retrieving the home feed, genre listings, A-Z archives, detailed anime metadata, paginated episode lists, search indexes, and fully decoded watch page stream server iframe links (like Filemoon, Streamhide, etc.).
+A fast, developer-friendly REST API built with **TypeScript**, **Express**, and **Cheerio** for scraping anime feeds, A–Z archives, language and genre listings, series/movie metadata, seasonal episode lists, direct stream extraction, and CORS-enabled HLS/MP4 proxying.
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
-### 1. Installation
-Install the required dependencies using pip:
+### 1. Prerequisites
+- **Node.js** 20+ (tested on Node 26)
+- **npm**
+
+### 2. Installation
 ```bash
-pip install fastapi uvicorn httpx scrapling
+npm install
 ```
 
-### 2. Run the Server
-Start the API locally using Uvicorn:
+### 3. Run the Server
+Development mode (with auto-reload):
 ```bash
-uvicorn api:app --reload
+npm run dev
 ```
-The server will run on `http://127.0.0.1:8000`.
+
+Production mode:
+```bash
+npm start
+```
+
+The server runs on `http://127.0.0.1:8000` (or `$PORT` if set).
+
+### 4. Type Check
+```bash
+npm run typecheck
+```
 
 ---
 
-## 🖥️ Interactive Testing Hubs
-* **Root Console Dashboard (`http://127.0.0.1:8000/`)**: A premium developer testing client built directly into the root endpoint. It allows you to select endpoints, pre-fill parameter values, send live requests, and read formatted JSON outputs instantly with syntax highlighting.
-* **Swagger Documentation (`http://127.0.0.1:8000/docs`)**: Interactive OpenAPI specification page where you can inspect schemas and test request patterns directly from your browser.
+## Interactive Testing Dashboard
+- **Root Console (`http://127.0.0.1:8000/`)**: Built-in API playground served from `dashboard.html` with pre-filled parameters, live requests, and syntax-highlighted JSON output.
 
 ---
 
-## 🔗 Endpoint Interconnection (Pipeline Workflow)
-To build a fully functional streaming application, query the endpoints in the following sequence:
+## Endpoint Pipeline Workflow
 
 ```mermaid
 graph TD
-    A[1. Discovery: Search, Home, A-Z, or Language] -->|Extracts anime detail slug| B[2. Metadata: GET /api/anime/slug]
-    B -->|Extracts season numeric postId| C[3. Episode List: GET /api/anime/slug/episodes]
-    C -->|Extracts episode watch slug| D[4. Stream Decoder: GET /api/watch/episode_slug]
-    D -->|Extracts final watchable url| E[5. Play Video inside Iframe]
+    A[1. Discovery: Home, A-Z, Language, or Search] -->|Extracts anime slug| B[2. Metadata: GET /api/anime/slug]
+    B -->|Extracts season_id e.g. 1988:1| C[3. Episodes: GET /api/anime/slug/episodes]
+    C -->|Extracts episode slug e.g. baki-1x1| D[4. Streams: GET /api/watch/episode_slug]
+    D -->|Returns proxied HLS/MP4 URLs| E[5. Play directly in Artplayer / video element]
 ```
 
 ### Step 1: Discover Anime (Get `slug`)
-Find the anime you want using one of the discovery endpoints:
-* **Search:** `GET /api/search/advanced?q=slime`
-* **Alphabetical Archive:** `GET /api/az-list?letter=E`
-* **Language Tags:** `GET /api/language/tamil`
-* **Home Feed:** `GET /api/home`
-* *Target Value to extract:* The `"slug"` field (e.g. `"fire-force-2nd-season"`).
+- **Home Feed**: `GET /api/home`
+- **A–Z Archive**: `GET /api/az-list?letter=B&page=1`
+- **Language Feed**: `GET /api/language/hindi?page=1`
+- **Search**: `GET /api/search/instant?query=naruto` or `GET /api/search/advanced?genre[]=horror`
 
-### Step 2: Get Season IDs (Get `postId`)
-Query the details endpoint:
-* `GET /api/anime/fire-force-2nd-season`
-* *Target Value to extract:* The `"postId"` (e.g. `"2037"`) or the individual `"season_id"` fields inside the `"seasons"` array.
+### Step 2: Get Season IDs (Get `postId` / `season_id`)
+- `GET /api/anime/baki`
+- Extract `postId` (e.g. `"1988"`) or a `season_id` from `seasons` (e.g. `"1988:1"`).
 
-### Step 3: Fetch Episodes (Get watch `slug`)
-Request the episodes list using the season's post ID:
-* `GET /api/anime/fire-force-2nd-season/episodes?postId=2037`
-* *Target Value to extract:* The `"slug"` of the specific episode you want to watch (e.g. `"enen-no-shouboutai-ni-no-shou-episode-1"`).
+### Step 3: Fetch Episodes (Get episode `slug`)
+- `GET /api/anime/baki/episodes?postId=1988:1&page=1&order=asc`
+- Extract `slug` from an episode in `episodes` (e.g. `"baki-1x1"`).
 
-### Step 4: Resolve Iframe Links
-Pass the watch slug to decode the player iframe links:
-* `GET /api/watch/enen-no-shouboutai-ni-no-shou-episode-1`
-* *Target Value to extract:* The `"url"` value inside the `"servers"` list (e.g. Filemoon iframe link).
+### Step 4: Resolve Direct Proxied Video Links
+- `GET /api/watch/baki-1x1`
+- Returns resolved HLS (`.m3u8`) and MP4 stream links routed through `/api/proxy` with no iframe wrappers.
 
 ---
 
-## 🗂️ Active Filter Lists
+## API Endpoints
 
-### 1. A-Z List Filters
-Valid values to pass to the `?letter=` query parameter in `/api/az-list`:
-* Alphabetical letters: `A` to `Z` (case-insensitive)
-* Numerical digits: `0-9`
-* Special characters: `other`
+### 1. Home Feed
+- **Route**: `GET /api/home`
+- **Response**: `genres`, `spotlights`, `latest_episodes`, `top_airing`, `most_popular`, `completed_series`, `latest_movies`, `upcoming`, `popular_today`, `popular_weekly`, `popular_monthly`.
 
-### 2. Audio Language Slugs
-Valid values to pass to the `{slug}` path parameter in `/api/language/{slug}` (obtainable dynamically from `/api/languages`):
-* `hindi`
-* `tamil`
-* `telugu`
-* `english`
-* `japanese`
-* `bengali`
-* `malayalam`
-* `kannada`
+### 2. A–Z List
+- **Route**: `GET /api/az-list`
+- **Query Parameters**:
+  - `letter` (Required): `A`–`Z`, `0-9`, `other`, or `all`
+  - `page` (Optional): Page number (default `1`)
 
-### 3. Anime Genre Slugs
-These are the 59 genre filters available on the website (extracted dynamically under `/api/home`):
-* `action`, `action-adventure`, `adult-cast`, `adventure`, `animation`, `anthropomorphic`, `award-winning`, `comedy`, `crime`, `crossdressing`, `detective`, `drama`, `ecchi`, `educational`, `family`, `fantasy`, `gag-humor`, `gore`, `harem`, `high-stakes-game`, `historical`, `history`, `horror`, `idols-male`, `isekai`, `love-polygon`, `love-status-quo`, `mecha`, `medical`, `military`, `mystery`, `mythology`, `organized-crime`, `parody`, `psychological`, `reincarnation`, `romance`, `samurai`, `school`, `sci-fi`, `sci-fi-fantasy`, `science-fiction`, `seinen`, `shounen`, `showbiz`, `slice-of-life`, `space`, `sports`, `strategy-game`, `super-power`, `supernatural`, `survival`, `suspense`, `team-sports`, `time-travel`, `urban-fantasy`, `video-game`, `villainess`, `visual-arts`.
+### 3. Audio Languages
+- **List All Languages**: `GET /api/languages`
+  - Supported slugs: `hindi`, `tamil`, `telugu`, `english`, `japanese`, `bengali`, `malayalam`, `kannada`
+- **Get Language Feed**: `GET /api/language/{slug}?page=1`
 
----
+### 4. Anime Details & Recommendations
+- **Details**: `GET /api/anime/{slug}`
+- **Recommendations**: `GET /api/anime/{post_id}/recommendations`
 
-## 📡 API Endpoints
+### 5. Episodes List
+- **Route**: `GET /api/anime/{slug}/episodes`
+- **Query Parameters**:
+  - `postId` (Required): Post/season ID (e.g. `1988:1` or `1988`)
+  - `page` (Optional): Page number (default `1`)
+  - `order` (Optional): `asc` or `desc` (default `asc`)
 
-### 🏠 1. Home Feed
-* **Route**: `GET /api/home`
-* **Description**: Scrapes and parses the website home page grid feeds.
-* **Response Content**:
-  * `genres`: Active genre tags list with name and slug.
-  * `spotlights`: Featured slides with EN/JP titles, slugs, links, and background banners.
-  * `latest_episodes`: Latest released episode card list.
-  * `top_airing`, `most_popular`, `completed_series`: Top trending sidebar collections (5 items each).
-  * `latest_movies`: Latest grid movie items.
-  * `upcoming`: Scheduled/upcoming releases.
-  * `popular_today`, `popular_weekly`, `popular_monthly`: Tabbed popular post collections (10 items each).
+### 6. Watch Streams
+- **Route**: `GET /api/watch/{episode_slug}`
+- **Description**: Resolves embed sources into direct proxied HLS/MP4 stream URLs (`servers` and `streams`).
 
----
+### 7. Direct Stream Extractor
+- **Route**: `GET /api/extract`
+- **Query Parameters**:
+  - `url` (Required): Embed/iframe URL to extract direct `.m3u8` / `.mp4` streams from.
 
-### 🔠 2. A-Z List
-* **Route**: `GET /api/az-list`
-* **Query Parameters**:
-  * `letter` (Required): Single character filter (e.g. `B`, `0-9`, or `other`).
+### 8. HLS / MP4 CORS Proxy
+- **Route**: `GET /api/proxy` (alias: `GET /m3u8-proxy`)
+- **Query Parameters**:
+  - `url` (Required): Target `.m3u8` playlist or video URL
+  - `referer` (Optional): `Referer` header to forward upstream
+- **Description**: Rewrites `.m3u8` master/variant playlists to route segments through the proxy and streams MP4/segment responses with `Range` and CORS (`Access-Control-Allow-Origin: *`) support.
 
----
+### 9. Search
+- **Instant Search**: `GET /api/search/instant?query=naruto`
+- **Advanced Search**: `GET /api/search/advanced`
+  - `q` (Optional): Search keyword
+  - `genre[]` (Optional): Genre slug (e.g. `horror`, `action`, `isekai`)
+  - `page` (Optional): Page index (default `1`)
 
-### 🗣️ 3. Audio Languages & Tags
-* **List All Languages**: `GET /api/languages`
-* **Get Language Feed**: `GET /api/language/{slug}`
-  * **Path Parameters**:
-    * `slug` (Required): The language slug (e.g. `tamil`).
-  * **Query Parameters**:
-    * `page` (Optional): The page index (defaults to `1`).
-
----
-
-### ℹ️ 4. Anime Details
-* **Route**: `GET /api/anime/{slug}`
-* **Path Parameters**:
-  * `slug` (Required): The unique anime detail slug (e.g. `fire-force`).
+### 10. Random Anime
+- **Route**: `GET /api/random`
+- **Description**: Returns a random anime `{ title, slug, poster }` from the A–Z catalog.
 
 ---
 
-### 🎞️ 5. Episodes List
-* **Route**: `GET /api/anime/{slug}/episodes`
-* **Path Parameters**:
-  * `slug` (Required): Anime detail slug.
-* **Query Parameters**:
-  * `postId` (Required): The **numeric post ID** / `season_id` (e.g., `2037`).
-  * `page` (Optional): Page number (defaults to `1`).
-  * `order` (Optional): Sort sorting order (`asc` or `desc`).
+## Cloud Deployment
 
----
-
-### 📺 6. Streaming Watch Servers (Decoders)
-* **Route**: `GET /api/watch/{episode_slug}`
-* **Path Parameters**:
-  * `episode_slug` (Required): The watch slug of the specific episode (e.g., `enen-no-shouboutai-episode-1`).
-
----
-
-### 🔍 7. Search Endpoints
-* **Instant Search (`GET /api/search/instant`)**:
-  * **Query Parameters**:
-    * `query` (Required): The keyword (e.g., `slime`).
-* **Advanced Search (`GET /api/search/advanced`)**:
-  * **Query Parameters**:
-    * `q` (Optional): Main search term.
-    * `page` (Optional): Page index (defaults to `1`).
-
----
-
-### 🔀 8. Random Anime Selector
-* **Route**: `GET /api/random`
-* **Description**: Queries the website's redirect utility (`?random=1`) with redirections disabled to capture the destination `Location` header, returning the randomly selected anime details URL and its slug.
-* **Response Output**:
-  ```json
-  {
-    "slug": "demon-slayer-season-3",
-    "url": "https://www.desidubanime.me/anime/demon-slayer-season-3/"
-  }
-  ```
-
----
-
-## ☁️ Cloud Deployment (e.g. Render.com)
-
-When deploying to cloud platforms like Render, the app must bind to `0.0.0.0` (all network interfaces) and listen to the dynamic port assigned via the environment variable `$PORT`.
-
-### Configuration:
-In your Render Dashboard, configure the following:
-* **Build Command**: `pip install fastapi uvicorn httpx scrapling`
-* **Start Command**:
-  ```bash
-  uvicorn api:app --host 0.0.0.0 --port $PORT
-  ```
-*(Note: Do not use `--reload` in production environments).*
+Set the `PORT` environment variable (the server defaults to `8000` on `127.0.0.1` or `PORT` if provided):
+- **Build Command**: `npm install`
+- **Start Command**: `npm start`

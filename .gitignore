@@ -25,3 +25,7 @@ Thumbs.db
 # Project guides & temporary search results
 desidubanime_scraping_guide.md
 desidubanime_full_results.json
+
+# Node.js
+node_modules/
+temp/

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DesiDub Scraper API Hub</title>
+    <title>Anime Scraper API Hub</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -408,11 +408,10 @@
 <body>
     <header>
         <div class="logo-container">
-            <div class="logo-icon">D</div>
-            <div class="logo-title">DESIDUB SCRAPER API</div>
+            <div class="logo-icon">A</div>
+            <div class="logo-title">ANIME SCRAPER API</div>
             <div class="logo-subtitle">V1.0.0</div>
         </div>
-        <a href="/docs" target="_blank" class="copy-btn" style="text-decoration: none;">Interactive Swagger Docs</a>
     </header>
 
     <div class="layout">
@@ -473,6 +472,14 @@
                     <button class="endpoint-item" onclick="selectEndpoint('watch')">
                         <span class="badge badge-get">GET</span>
                         <span class="endpoint-path">/api/watch/{episode_slug}</span>
+                    </button>
+                    <button class="endpoint-item" onclick="selectEndpoint('extract')">
+                        <span class="badge badge-get">GET</span>
+                        <span class="endpoint-path">/api/extract</span>
+                    </button>
+                    <button class="endpoint-item" onclick="selectEndpoint('proxy')">
+                        <span class="badge badge-get">GET</span>
+                        <span class="endpoint-path">/api/proxy</span>
                     </button>
                 </div>
             </div>
@@ -567,7 +574,7 @@
                 path: '/api/anime/{slug}',
                 desc: 'Fetch full metadata details, synopsis, season relations, post ID and tags for a specific anime.',
                 fields: [
-                    { name: 'slug', type: 'path', label: 'Anime Slug', default: 'fire-force' }
+                    { name: 'slug', type: 'path', label: 'Anime Slug', default: 'baki' }
                 ]
             },
             recommendations: {
@@ -575,7 +582,7 @@
                 path: '/api/anime/{post_id}/recommendations',
                 desc: 'Fetch anime recommendations dynamically using the specific Post ID.',
                 fields: [
-                    { name: 'post_id', type: 'path', label: 'Post ID (Found in detail response)', default: '564' }
+                    { name: 'post_id', type: 'path', label: 'Post ID (Found in detail response)', default: '1988' }
                 ]
             },
             episodes: {
@@ -583,8 +590,8 @@
                 path: '/api/anime/{slug}/episodes',
                 desc: 'Fetch paginated lists of episodes for a specific season post ID.',
                 fields: [
-                    { name: 'slug', type: 'path', label: 'Anime Slug', default: 'fire-force' },
-                    { name: 'postId', type: 'query', label: 'Post ID (Found in detail response)', default: '2036' },
+                    { name: 'slug', type: 'path', label: 'Anime Slug', default: 'baki' },
+                    { name: 'postId', type: 'query', label: 'Post ID (Found in detail response)', default: '1988:1' },
                     { name: 'page', type: 'query', label: 'Page Index', default: '1' },
                     { name: 'order', type: 'query', label: 'Sort Order (asc/desc)', default: 'asc' }
                 ]
@@ -592,9 +599,26 @@
             watch: {
                 method: 'GET',
                 path: '/api/watch/{episode_slug}',
-                desc: 'Scrape the streaming watch page, decode iframe source servers (like Filemoon, Streamhide), and output their absolute direct URLs.',
+                desc: 'Scrape the streaming watch page, decode iframe source servers, and output direct stream URLs where available.',
                 fields: [
-                    { name: 'episode_slug', type: 'path', label: 'Episode Watch Page Slug', default: 'enen-no-shouboutai-episode-1' }
+                    { name: 'episode_slug', type: 'path', label: 'Episode Watch Page Slug', default: 'baki-1x1' }
+                ]
+            },
+            extract: {
+                method: 'GET',
+                path: '/api/extract',
+                desc: 'Extract direct video stream URLs (.m3u8 / .mp4) from an embed or iframe URL.',
+                fields: [
+                    { name: 'url', type: 'query', label: 'Embed / Iframe URL', default: 'https://ravok.buzz/video/5d4d48d0359e45e4fdf997818d6407fd' }
+                ]
+            },
+            proxy: {
+                method: 'GET',
+                path: '/api/proxy',
+                desc: 'Proxy an .m3u8 playlist or video segment with CORS headers and Referer forwarding (also available at /m3u8-proxy).',
+                fields: [
+                    { name: 'url', type: 'query', label: 'Target Stream / M3U8 URL', default: '' },
+                    { name: 'referer', type: 'query', label: 'Referer Header (Optional)', default: '' }
                 ]
             },
             'search-instant': {
@@ -602,7 +626,7 @@
                 path: '/api/search/instant',
                 desc: 'Perform instant search queries returning matched titles, slugs, and poster previews.',
                 fields: [
-                    { name: 'query', type: 'query', label: 'Search Keyword', default: 'slime' }
+                    { name: 'query', type: 'query', label: 'Search Keyword', default: 'naruto' }
                 ]
             },
             'search-advanced': {
@@ -632,7 +656,12 @@
 
             // Update UI list items active class
             document.querySelectorAll('.endpoint-item').forEach(el => el.classList.remove('active'));
-            event.currentTarget.classList.add('active');
+            const activeBtn = (typeof event !== 'undefined' && event && event.currentTarget)
+                ? event.currentTarget
+                : document.querySelector(`.endpoint-item[onclick*="'${key}'"]`);
+            if (activeBtn) {
+                activeBtn.classList.add('active');
+            }
 
             // Update Header
             document.getElementById('header-method').innerText = ep.method;
@@ -703,9 +732,16 @@
                 timeEl.innerText = `${duration}ms`;
                 timeEl.style.display = 'inline-block';
 
-                const data = await response.json();
-                rawResponseText = JSON.stringify(data, null, 2);
-                outputEl.innerHTML = syntaxHighlight(data);
+                const contentType = response.headers.get('content-type') || '';
+                if (contentType.includes('application/json')) {
+                    const data = await response.json();
+                    rawResponseText = JSON.stringify(data, null, 2);
+                    outputEl.innerHTML = syntaxHighlight(data);
+                } else {
+                    const text = await response.text();
+                    rawResponseText = text;
+                    outputEl.textContent = text;
+                }
                 copyBtn.style.display = 'inline-block';
             } catch (err) {
                 const duration = Math.round(performance.now() - startTime);
