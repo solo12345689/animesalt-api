@@ -16,6 +16,7 @@ const BASE_URL = 'https://animesalt.cx/';
 const AJAX_URL = 'https://animesalt.cx/wp-admin/admin-ajax.php';
 
 const app = express();
+app.set('trust proxy', 1);
 app.use(cors({ origin: '*', credentials: true }));
 
 // Bounded in-memory TTL cache (300s default)
@@ -1081,6 +1082,6 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
 });
 
 const port = parseInt(process.env.PORT || '8000', 10);
-app.listen(port, '127.0.0.1', () => {
-  console.log(`API running at http://127.0.0.1:${port}`);
+app.listen(port, '0.0.0.0', () => {
+  console.log(`API running at http://0.0.0.0:${port}`);
 });
